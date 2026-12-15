@@ -142,6 +142,15 @@ public sealed class ShareTests
         await new ShareGuestFilter(f.Service, f.Users.Object).OnResultExecutionAsync(context, () => Task.FromResult(new ResultExecutedContext(action, [], context.Result, new object())));
         Assert.Equal(["visible"], dto.Tags);
     }
+    [Fact] public async Task NormalMetadataEditsPreserveShareAccessAndAllowChangingOrdinaryTags()
+    {
+        using var f = new Fixture(); var item = f.Item<Movie>(); var view = await f.Create(item); var grant = f.Service.Lookup(Fixture.Token(view))!;
+        var dto = new BaseItemDto { Id = item.Id, Tags = ["new-visible-tag"] };
+        var action = Context(f.Admin.Id, "/Items/" + item.Id, "POST");
+        var context = new ActionExecutingContext(action, [], new Dictionary<string, object?> { ["request"] = dto }, new object());
+        await new ShareGuestFilter(f.Service, f.Users.Object).OnActionExecutionAsync(context, () => Task.FromResult(new ActionExecutedContext(action, [], new object())));
+        Assert.Equal(["new-visible-tag", grant.Tag], dto.Tags); Assert.DoesNotContain("original", dto.Tags);
+    }
     [Fact] public async Task InvalidDatesAliasesAndUnsupportedItemsAreRejected()
     {
         using var f=new Fixture();var movie=f.Item<Movie>();var folder=f.Item<Folder>();
