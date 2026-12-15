@@ -215,6 +215,7 @@ public sealed class VisibilityService(ILibraryManager library, IUserManager user
         foreach (var user in users.GetUsers().ToArray())
         {
             ct.ThrowIfCancellationRequested();
+            if (ShareGuestAuthentication.IsManaged(user)) continue;
             var policy = users.GetUserDto(user).Policy;
             var desired = VisibilityRules.BlockedTagsFor(policy.BlockedTags, policy.IsAdministrator, Config.Groups.Where(g => g.UserIds.Contains(user.Id)).Select(g => g.Id));
             if (!policy.BlockedTags.SequenceEqual(desired))

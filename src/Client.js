@@ -245,6 +245,7 @@
         // Let Jellyfin's own menu handler close the sheet and restore focus normally.
         button.addEventListener('click', () => toggle(pending.ctx, menu, button));
         container.insertBefore(button, container.firstChild);
+        const share = button.cloneNode(true); share.setAttribute('data-id','jellyqol-share');share.setAttribute('data-mediahider-menu','share');share.querySelector('.material-icons').className='material-icons share actionsheetMenuItemIcon listItemIcon listItemIcon-transparent';share.querySelector('.actionSheetItemText').textContent=language()==='pl'?'Udostępnij czasowo':'Share temporarily';share.addEventListener('click',()=>window.JellyQoLShares?.open(pending.ctx.id));button.after(share);
         if (state.Hidden) {
             const settings = await request('GET', 'Groups');
             if (settings.Groups.length && menu.isConnected && context()?.key === pending.ctx.key) {
@@ -408,7 +409,7 @@
         async function previewModule() {
             if (window.JellyQoLExtras?.previewAnnouncement) return window.JellyQoLExtras;
             if (!previewLoader) previewLoader = new Promise((resolve, reject) => {
-                const script = document.createElement('script'); script.src = apiClient().getUrl('MediaHider/WebExtras.js') + '?v=1.10.3.0';
+                const script = document.createElement('script'); script.src = apiClient().getUrl('MediaHider/WebExtras.js') + '?v=1.11.0.0';
                 script.onload = () => window.JellyQoLExtras?.previewAnnouncement ? resolve(window.JellyQoLExtras) : reject(new Error('Preview unavailable'));
                 script.onerror = () => { script.remove(); previewLoader = null; reject(new Error('Preview unavailable')); };
                 document.head.appendChild(script);

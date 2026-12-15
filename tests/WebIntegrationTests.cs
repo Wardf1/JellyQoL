@@ -10,14 +10,15 @@ public sealed class WebIntegrationTests
         var once = WebIntegration.Inject(original);
         Assert.Equal(once, WebIntegration.Inject(once));
         Assert.Contains("enhanced.js", once);
-        Assert.Contains("../MediaHider/FilterWarnings.js?v=1.10.3.0", once);
-        Assert.Contains("../MediaHider/Client.js?v=1.10.3.0", once);
+        Assert.Contains("../MediaHider/FilterWarnings.js?v=1.11.0.0", once);
+        Assert.Contains("../MediaHider/Client.js?v=1.11.0.0", once);
+        Assert.Contains("../MediaHider/ShareClient.js?v=1.11.0.0", once);
         Assert.Equal(original, WebIntegration.Remove(once));
     }
     [Fact]
     public void InjectionReplacesOldVersionAndRejectsMalformedDocuments()
     {
-        var old = WebIntegration.Inject("<BODY>Other content</BODY>").Replace("?v=1.10.3.0", "?v=1.0.0.0");
+        var old = WebIntegration.Inject("<BODY>Other content</BODY>").Replace("?v=1.11.0.0", "?v=1.0.0.0");
         Assert.DoesNotContain("?v=1.0.0.0", WebIntegration.Inject(old));
         Assert.Throws<InvalidDataException>(() => WebIntegration.Inject("<html>"));
         Assert.Throws<InvalidDataException>(() => WebIntegration.Inject("<body><!-- MediaHider:begin --></body>"));
@@ -31,6 +32,8 @@ public sealed class WebIntegrationTests
         Assert.Contains("data-mediahider-status", reader.ReadToEnd());
         using var filters = typeof(Plugin).Assembly.GetManifestResourceStream("Jellyfin.Plugin.MediaHider.src.FilterWarnings.js");
         Assert.NotNull(filters);
+        using var shares = typeof(Plugin).Assembly.GetManifestResourceStream("Jellyfin.Plugin.MediaHider.src.ShareClient.js");
+        Assert.NotNull(shares);
     }
     [Fact]
     public void ReflectionRegistrationUsesStableIdSharedPipelineAndOurCallback()
@@ -44,7 +47,7 @@ public sealed class WebIntegrationTests
         Assert.Equal(nameof(WebIntegration.TransformIndexHtml), json.GetProperty("callbackMethod").GetString());
         var transformed = WebIntegration.TransformIndexHtml(new TransformationInput { Contents = "<body><script src=\"enhanced.js\"></script></body>" });
         Assert.Contains("enhanced.js", transformed);
-        Assert.Contains("MediaHider/Client.js?v=1.10.3.0", transformed);
+        Assert.Contains("MediaHider/Client.js?v=1.11.0.0", transformed);
     }
     [Fact]
     public void UnsupportedDependencyApiFailsExplicitly()

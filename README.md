@@ -36,6 +36,14 @@ Each group has an independent, optional one-time reveal date and time. Dates use
 
 Server tags and Jellyfin parental controls enforce visibility across clients. Existing unrelated tags and restrictions are preserved. Lists may need refreshing; existing playback and downloads are unaffected. **Restore all hidden titles before uninstalling.**
 
+### Temporary guest links
+
+Administrators can choose **Share temporarily** in a title's native three-dot menu. The popup provides an expiration date/time, a recipient-facing Jellyfin server address, a full link and a shorter `/q/` link with an optional custom name. Both links retain a random access key; no external shortening service is used. Copy or revoke existing links from the same popup. Expiration can be set from one minute to one year ahead.
+
+Recipients open the film, series, season or episode in the server-hosted web client without registration or manual login. Sharing a series or season includes its descendants. A hidden temporary guest account provides native playback and transcoding, with server-side checks that block other titles, accounts, administration, downloads and remote control. This is an explicit administrator grant, independent of Media Hider group restrictions. Anyone holding the link can use it until it expires or is revoked.
+
+Expired or revoked access is rejected immediately; temporary accounts, tokens and internal tags are cleaned up automatically. Normal server shutdown disables guest sessions; valid links can be opened again after restart. **Revoke active links before disabling or uninstalling Jelly QoL.** Share records and their encryption key are stored separately in the plugin configuration directory; retain both when restoring a backup. Opening a link asks before switching an existing browser session, and **Leave guest access** restores the previous session in that tab.
+
 ### QoL
 
 Each function can be enabled separately:

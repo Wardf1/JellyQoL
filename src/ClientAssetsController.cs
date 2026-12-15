@@ -5,6 +5,9 @@ namespace Jellyfin.Plugin.MediaHider;
 [Route("MediaHider")]
 public sealed class ClientAssetsController : ControllerBase
 {
+    [AllowAnonymous]
+    [HttpGet("ShareClient.js")]
+    public ActionResult Shares() { var stream = typeof(Plugin).Assembly.GetManifestResourceStream("Jellyfin.Plugin.MediaHider.src.ShareClient.js"); return stream is null ? NotFound() : File(stream,"application/javascript; charset=utf-8"); }
     // Only the static UI script is public. All visibility data and mutations require an administrator.
     [AllowAnonymous]
     [HttpGet("Client.js")]

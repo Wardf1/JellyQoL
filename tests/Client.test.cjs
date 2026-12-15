@@ -72,6 +72,16 @@ test('non-administrators receive neither status nor menu controls', async t => {
     assert.ok(menu.querySelector('[data-id="edit"]'));
     assert.equal(f.calls.length, 0);
 });
+
+test('share action uses the actual episode rather than the inherited visibility target', async t => {
+    const f = fixture(); t.after(f.close); let shared;
+    f.window.JellyQoLShares = {open: id => { shared = id; }};
+    f.states[A] = { ItemId: A, TargetId: B, TargetName: 'Series', Type: 'Series', Hidden: false, Inherited: true };
+    await pause(); const menu = await f.openMenu();
+    const action = menu.querySelector('[data-id="jellyqol-share"]');
+    assert.ok(action); assert.equal(action.textContent, 'Share temporarily');
+    action.click(); assert.equal(shared, A);
+});
 test('inherited episode status controls the parent series', async t => {
     const f = fixture(); t.after(f.close);
     f.states[A] = { ItemId: A, TargetId: B, TargetName: 'Series name', Type: 'Series', Hidden: true, Inherited: true };

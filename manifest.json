@@ -3,11 +3,19 @@
     "guid": "6801f019-837b-4c81-a542-572e55d871ba",
     "name": "Jelly QoL",
     "description": "Quality-of-life features for Jellyfin 12.1: Media Bar, filter warnings, service shortcuts, search ordering, context menus, pagination, announcements, notifications and media visibility. English and Polish.",
-    "overview": "Media Hider, QoL, Media Bar, Services, Announcements and Notifications.",
+    "overview": "Media Hider, temporary guest sharing, QoL, Media Bar, Services, Announcements and Notifications.",
     "owner": "Wardf1",
     "category": "General",
     "imageUrl": "https://raw.githubusercontent.com/Wardf1/JellyQoL/main/assets/jelly-qol.png",
     "versions": [
+      {
+        "version": "1.11.0.0",
+        "timestamp": "2026-12-15T10:56:35Z",
+        "changelog": "Administrator-only temporary guest sharing for movies, series, seasons and episodes. Native menu popup with expiration, full and short links, optional custom link name, copying and revocation. Guest playback works without registration, with server-side title boundaries, token cleanup and expiry enforcement. English and Polish controls.",
+        "targetAbi": "12.1.0.0",
+        "checksum": "446e63deff67d7116a728bd8130a9871",
+        "sourceUrl": "https://github.com/Wardf1/JellyQoL/releases/download/v1.11.0.0/JellyQoL_1.11.0.0.zip"
+      },
       {
         "version": "1.10.3.0",
         "timestamp": "2026-11-24T18:47:33Z",
