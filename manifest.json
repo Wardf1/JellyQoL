@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/Wardf1/JellyQoL/main/assets/jelly-qol.png",
     "versions": [
       {
+        "version": "1.11.3.0",
+        "timestamp": "2026-12-15T12:04:54Z",
+        "changelog": "Added a guest-only header exit button using the Material Icons logout icon. It signs out the current guest session, restores the previously saved normal session when available, and otherwise returns to login. Expired sessions can also exit. Reopening a share preserves the original session backup and guest backups are never restored.",
+        "targetAbi": "12.1.0.0",
+        "checksum": "d856809d6a461d36ac205eb382f5bd5b",
+        "sourceUrl": "https://github.com/Wardf1/JellyQoL/releases/download/v1.11.3.0/JellyQoL_1.11.3.0.zip"
+      },
+      {
         "version": "1.11.2.0",
         "timestamp": "2026-12-15T11:30:07Z",
         "changelog": "The Share temporarily popup now displays only active links. Revoked and expired entries are omitted entirely; links that expire while the popup is open disappear automatically, and the empty list is hidden.",

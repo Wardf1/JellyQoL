@@ -2,14 +2,16 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { JSDOM } = require('jsdom');
+const { JSDOM, VirtualConsole } = require('jsdom');
 const code = fs.readFileSync(path.join(__dirname, '../src/ShareClient.js'), 'utf8');
 const item = '11111111111111111111111111111111';
 const pause = () => new Promise(resolve => setTimeout(resolve, 30));
 function fixture(t, options = {}) {
-    const dom = new JSDOM('<!doctype html><html lang="'+(options.lang || 'en')+'"><head></head><body></body></html>', { url: 'https://jellyfin.test/base/web/index.html#/details?id='+item, runScripts: 'outside-only' });
+    const console = new VirtualConsole();console.on('jsdomError',error=>{if(!/navigation/i.test(error.message))throw error;});
+    const dom = new JSDOM('<!doctype html><html lang="'+(options.lang || 'en')+'"><head></head><body>'+(options.header || '')+'</body></html>', { url: 'https://jellyfin.test/base/web/index.html#/details?id='+item, runScripts: 'outside-only',virtualConsole:console });
     t.after(() => dom.window.close());
     const w=dom.window, calls=[], timers=[], identity={ id:'admin', admin:options.admin!==false };
+    w.HTMLElement.prototype.getClientRects=function(){return this.isConnected?[{width:44,height:44}]:[];};
     w.setInterval=(callback,ms)=>{timers.push({callback,ms});return timers.length;};
     const link={Id:item,Name:'<script>unsafe</script>',Expires:new Date(Date.now()+3600000).toISOString(),Active:true,Path:'/MediaHider/Shares/Open/random-key',ShortPath:'/q/custom/random-key'};
     w.ApiClient={getCurrentUserId:()=>identity.id,serverAddress:()=> 'https://jellyfin.test/base',getCurrentUser:options.getUser || (async()=>({Policy:{IsAdministrator:identity.admin}})),getUrl:p=>'/base/'+p,ajax:async req=>{calls.push(req);if(req.url.endsWith('/Guest'))return options.guest || {IsGuest:false};if(req.url.endsWith('/Revoke')){link.Active=false;return;}if(req.type==='GET')return options.links || [link];return link;}};
@@ -63,4 +65,35 @@ test('guest access has no bottom banner and still pauses playback when access ex
     assert.equal(f.w.document.querySelector('#jqol-share-guest-bar'),null);assert.equal(pauses,0);
     guest.Expires=new Date(0).toISOString();f.timers.find(timer=>timer.ms===1000).callback();
     assert.equal(pauses,1);assert.equal(f.w.document.querySelector('#jqol-share-guest-bar'),null);
+});
+
+const guestHeader='<div class="MuiToolbar-root"><div class="je-header-actions-host"><button aria-controls="app-remote-play-menu">Cast</button></div><div style="width:48px"><button aria-controls="app-user-menu">Avatar</button></div></div>';
+for(const lang of ['en','pl'])test(lang+': guest exit uses Material Icons in the actions host and restores the previous session',async t=>{
+    const f=fixture(t,{lang,admin:false,header:guestHeader,guest:{IsGuest:true,ItemId:item,Expires:new Date(Date.now()+3600000).toISOString()}});
+    const previous=JSON.stringify({Servers:[{Id:'prior',UserId:'prior-user',AccessToken:'fixture-token'}]});
+    f.w.localStorage.setItem('jellyfin_credentials',JSON.stringify({Servers:[{UserId:'admin'}]}));f.w.localStorage.setItem('_deviceId2','jqol-share-fixture');
+    f.w.sessionStorage.setItem('jqol-share-backup',JSON.stringify({credentials:previous,device:'prior-device'}));
+    await pause();const exit=f.w.document.getElementById('jqol-share-exit');assert.equal(exit.parentElement.className,'je-header-actions-host');
+    assert.equal(exit.querySelector('.material-icons').textContent,'logout');assert.equal(exit.title,lang==='pl'?'Zakończ dostęp gościa':'Leave guest access');
+    const replacement=f.w.document.createElement('div');replacement.className='je-header-actions-host';exit.parentElement.replaceWith(replacement);
+    f.timers.find(timer=>timer.ms===1000).callback();assert.equal(f.w.document.querySelectorAll('#jqol-share-exit').length,1);assert.equal(exit.parentElement,replacement);
+    exit.click();await pause();assert.ok(f.calls.some(c=>c.type==='POST'&&c.url==='/base/Sessions/Logout'));
+    assert.equal(f.w.localStorage.getItem('jellyfin_credentials'),previous);assert.equal(f.w.localStorage.getItem('_deviceId2'),'prior-device');
+    assert.equal(f.w.sessionStorage.getItem('jqol-share-backup'),null);assert.equal(f.w.document.getElementById('jqol-share-exit'),null);
+});
+test('an expired guest can exit after logout fails without clearing unrelated saved servers',async t=>{
+    const f=fixture(t,{admin:false,header:guestHeader,guest:{IsGuest:true,ItemId:item,Expires:new Date(0).toISOString()}});
+    await pause();f.w.localStorage.setItem('jellyfin_credentials',JSON.stringify({Servers:[{UserId:'admin'},{UserId:'other-user',Id:'other-server'}]}));f.w.localStorage.setItem('_deviceId2','jqol-share-fixture');
+    f.w.ApiClient.ajax=async()=>{throw Error('expired');};f.w.document.getElementById('jqol-share-exit').click();await pause();
+    assert.deepEqual(JSON.parse(f.w.localStorage.getItem('jellyfin_credentials')).Servers,[{UserId:'other-user',Id:'other-server'}]);assert.equal(f.w.localStorage.getItem('_deviceId2'),null);
+});
+test('normal accounts never receive the guest exit control',async t=>{
+    for(const admin of [true,false]){const f=fixture(t,{admin,header:guestHeader});await pause();assert.equal(f.w.document.getElementById('jqol-share-exit'),null);}
+});
+test('a saved guest backup is never restored as the previous account',async t=>{
+    const f=fixture(t,{admin:false,header:guestHeader,guest:{IsGuest:true,ItemId:item,Expires:new Date(Date.now()+3600000).toISOString()}});
+    f.w.localStorage.setItem('jellyfin_credentials',JSON.stringify({Servers:[{UserId:'admin'},{UserId:'other-user',Id:'other-server'}]}));
+    f.w.localStorage.setItem('_deviceId2','jqol-share-current');f.w.sessionStorage.setItem('jqol-share-backup',JSON.stringify({credentials:JSON.stringify({Servers:[{UserId:'old-guest'}]}),device:'jqol-share-old'}));
+    await pause();f.w.document.getElementById('jqol-share-exit').click();await pause();
+    assert.deepEqual(JSON.parse(f.w.localStorage.getItem('jellyfin_credentials')).Servers,[{UserId:'other-user',Id:'other-server'}]);assert.equal(f.w.localStorage.getItem('_deviceId2'),null);
 });

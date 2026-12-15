@@ -10,7 +10,7 @@
         share:'Share temporarily',expires:'Access until',alias:'Custom link name (optional)',aliasHelp:'Lowercase letters, digits and hyphens. The link keeps a random access key.',base:'Jellyfin address for the recipient',create:'Create link',close:'Close',copy:'Copy',copied:'Copied',normal:'Full link',short:'Short link',active:'Active links',revoke:'Revoke',ended:'Ended',error:'Could not complete the operation. Check the date and form values.',access:'The recipient can open the selected media without registration. Access expires at the chosen time.',back:'Shared media',leave:'Leave guest access',expired:'The link has expired or was revoked.'
     };
     const element = (tag, text) => { const node = document.createElement(tag); if (text != null) node.textContent = text; return node; };
-    let popup = null, guest = null, checkedIdentity = '', checking = false, opening = 0;
+    let popup = null, guest = null, checkedIdentity = '', checking = false, opening = 0, guestExit = null, leaving = false;
     async function request(method, path, data) {
         const key = identity(); if (!key) throw Error();
         const value = await api().ajax({type:method,url:api().getUrl('MediaHider/Shares'+path),dataType:path.endsWith('/Revoke')?undefined:'json',...(data===undefined?{}:{contentType:'application/json',data:JSON.stringify(data)})});
@@ -75,19 +75,50 @@
         }
         refresh.onclick=reload;await reload();
     }
-    function clearGuest(){guest=null;document.documentElement.classList.remove('jqol-share-guest');}
+    async function leaveGuest(){
+        if(!guest||leaving)return;leaving=true;
+        const key=identity(),client=api(),base=client.serverAddress(),userId=client.getCurrentUserId();let timeout;
+        if(guestExit)guestExit.disabled=true;
+        try{await Promise.race([client.ajax({type:'POST',url:client.getUrl('Sessions/Logout')}),new Promise(resolve=>{timeout=setTimeout(resolve,3000);})]);}catch(_){/* Expired sessions must still allow leaving. */}finally{clearTimeout(timeout);}
+        if(identity()&&key!==identity()){leaving=false;return;}
+        try{
+            let backup;try{backup=JSON.parse(sessionStorage.getItem('jqol-share-backup')||'null');}catch(_){}
+            const backupIsGuest=typeof backup?.device==='string'&&backup.device.startsWith('jqol-share-');
+            if(backup&&!backupIsGuest&&typeof backup.credentials==='string')localStorage.setItem('jellyfin_credentials',backup.credentials);
+            else if(backup&&!backupIsGuest&&backup.credentials===null)localStorage.removeItem('jellyfin_credentials');
+            else{
+                let credentials;try{credentials=JSON.parse(localStorage.getItem('jellyfin_credentials')||'{}');}catch(_){credentials={};}
+                credentials.Servers=(Array.isArray(credentials.Servers)?credentials.Servers:[]).filter(server=>String(server.UserId).replace(/-/g,'').toLowerCase()!==String(userId).replace(/-/g,'').toLowerCase());
+                localStorage.setItem('jellyfin_credentials',JSON.stringify(credentials));
+            }
+            if(!backupIsGuest&&typeof backup?.device==='string')localStorage.setItem('_deviceId2',backup.device);
+            else if(localStorage.getItem('_deviceId2')?.startsWith('jqol-share-'))localStorage.removeItem('_deviceId2');
+            sessionStorage.removeItem('jqol-share-backup');sessionStorage.removeItem('jqol-share-origin');
+        }finally{clearGuest();location.replace(base.replace(/\/$/,'')+'/web/index.html');}
+    }
+    function mountGuestExit(){
+        const visible=node=>node.isConnected&&node.getClientRects().length>0&&getComputedStyle(node).visibility!=='hidden'&&getComputedStyle(node).display!=='none';
+        const find=selector=>Array.from(document.querySelectorAll(selector)).find(visible);
+        const host=find('.je-header-actions-host')||find('.MuiToolbar-root [aria-controls="app-remote-play-menu"]')?.parentElement||find('.MuiToolbar-root [aria-controls="app-sync-play-menu"]')?.parentElement||find('.headerRight')||find('.MuiToolbar-root');
+        if(!host){guestExit?.remove();return;}
+        if(!guestExit){guestExit=element('button');guestExit.id='jqol-share-exit';guestExit.type='button';guestExit.className='headerButton headerButtonRight';const icon=element('span','logout');icon.className='material-icons';icon.setAttribute('aria-hidden','true');icon.style.cssText='font-size:24px;width:24px;height:24px;line-height:24px';guestExit.append(icon);guestExit.onclick=leaveGuest;}
+        const label=words().leave;guestExit.title=label;guestExit.setAttribute('aria-label',label);
+        if(guestExit.parentElement!==host)host.append(guestExit);
+    }
+    function clearGuest(){guest=null;guestExit?.remove();guestExit=null;document.documentElement.classList.remove('jqol-share-guest');}
     function updateGuest(){
-        if(!guest)return;document.documentElement.classList.add('jqol-share-guest');
+        if(!guest||leaving)return;document.documentElement.classList.add('jqol-share-guest');mountGuestExit();
         const expired=new Date(guest.Expires).getTime()<=Date.now();
         if(expired){document.querySelectorAll('video,audio').forEach(player=>player.pause());return;}
         const route=location.hash.replace(/^#!?\/?/,'').split('?')[0];if(!['details','video','audio','videoplayer','nowplaying'].includes(route))location.hash='/details?id='+encodeURIComponent(guest.ItemId);
     }
     async function check(){
+        if(leaving)return;
         const key=identity();if(popup&&popup.key!==key)close();if(key!==checkedIdentity){clearGuest();checkedIdentity='';}
         if(!key||checking)return;checking=true;
         try{const user=await api().getCurrentUser();if(key!==identity())return;if(user.Policy?.IsAdministrator){checkedIdentity=key;return;}const value=await request('GET','/Guest');if(key!==identity())return;checkedIdentity=key;if(value.IsGuest){guest=value;updateGuest();}else clearGuest();}catch(_){if(guest){guest.Expires=new Date(0).toISOString();updateGuest();}}finally{checking=false;}
     }
-    const style=element('style');style.textContent='.jqol-share-guest #jqn-bell,.jqol-share-guest [data-jqn-user-menu],.jqol-share-guest .jqol-service-link,.jqol-share-guest .MuiToolbar-root [aria-controls="app-user-menu"],.jqol-share-guest .MuiToolbar-root [aria-controls="app-sync-play-menu"]{display:none!important}';document.head.append(style);
+    const style=element('style');style.textContent='.jqol-share-guest #jqn-bell,.jqol-share-guest [data-jqn-user-menu],.jqol-share-guest .jqol-service-link,.jqol-share-guest .MuiToolbar-root [aria-controls="app-user-menu"],.jqol-share-guest .MuiToolbar-root [aria-controls="app-sync-play-menu"]{display:none!important}#jqol-share-exit{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;align-self:center;flex:0 0 44px;width:44px;height:44px;min-width:44px;max-height:44px;margin:0;padding:10px;border:0;border-radius:50%;background:transparent;color:inherit;cursor:pointer;line-height:1}#jqol-share-exit:hover{background:#ffffff18}#jqol-share-exit:focus-visible{outline:2px solid #75cffa;outline-offset:2px}';document.head.append(style);
     window.addEventListener('hashchange',()=>{close();updateGuest();check();});window.addEventListener('pageshow',check);
     setInterval(()=>{if(popup&&popup.key!==identity())close();if(checkedIdentity!==identity())check();updateGuest();prunePopupLinks();},1000);
     setInterval(()=>{if(guest&&!document.hidden)check();},15000);
