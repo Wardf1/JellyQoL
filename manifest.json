@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/Wardf1/JellyQoL/main/assets/jelly-qol.png",
     "versions": [
       {
+        "version": "1.11.1.0",
+        "timestamp": "2026-12-15T11:18:28Z",
+        "changelog": "Removed the persistent guest access banner without changing background expiry or revocation enforcement. Added a separate administrator-only Active links category in client settings, listing active shares across all titles with expiration dates, full/short link copying, refresh and revocation.",
+        "targetAbi": "12.1.0.0",
+        "checksum": "8d46ef8087ad4ab7292f902b319846de",
+        "sourceUrl": "https://github.com/Wardf1/JellyQoL/releases/download/v1.11.1.0/JellyQoL_1.11.1.0.zip"
+      },
+      {
         "version": "1.11.0.0",
         "timestamp": "2026-12-15T10:56:35Z",
         "changelog": "Administrator-only temporary guest sharing for movies, series, seasons and episodes. Native menu popup with expiration, full and short links, optional custom link name, copying and revocation. Guest playback works without registration, with server-side title boundaries, token cleanup and expiry enforcement. English and Polish controls.",

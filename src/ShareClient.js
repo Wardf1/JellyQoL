@@ -10,7 +10,7 @@
         share:'Share temporarily',expires:'Access until',alias:'Custom link name (optional)',aliasHelp:'Lowercase letters, digits and hyphens. The link keeps a random access key.',base:'Jellyfin address for the recipient',create:'Create link',close:'Close',copy:'Copy',copied:'Copied',normal:'Full link',short:'Short link',active:'Created links',revoke:'Revoke',ended:'Ended',error:'Could not complete the operation. Check the date and form values.',access:'The recipient can open the selected media without registration. Access expires at the chosen time.',back:'Shared media',leave:'Leave guest access',expired:'The link has expired or was revoked.'
     };
     const element = (tag, text) => { const node = document.createElement(tag); if (text != null) node.textContent = text; return node; };
-    let popup = null, guest = null, checkedIdentity = '', checking = false, guestBar = null, opening = 0;
+    let popup = null, guest = null, checkedIdentity = '', checking = false, opening = 0;
     async function request(method, path, data) {
         const key = identity(); if (!key) throw Error();
         const value = await api().ajax({type:method,url:api().getUrl('MediaHider/Shares'+path),dataType:path.endsWith('/Revoke')?undefined:'json',...(data===undefined?{}:{contentType:'application/json',data:JSON.stringify(data)})});
@@ -41,13 +41,39 @@
         dialog.addEventListener('cancel',event=>{event.preventDefault();close();});dialog.addEventListener('click',event=>{const r=dialog.getBoundingClientRect();if(event.target===dialog&&(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom))close();});
         if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','');expiry.focus();reload().catch(()=>{status.textContent=text.error;});
     }
-    function clearGuest(){guest=null;guestBar?.remove();guestBar=null;document.documentElement.classList.remove('jqol-share-guest');}
+    async function renderActive(container, isCurrent = () => true) {
+        const key=identity(), user=await api()?.getCurrentUser?.();
+        if(!key||key!==identity()||!user?.Policy?.IsAdministrator||!isCurrent())return;
+        const text=words(), root=element('section'), controls=element('div'), state=element('p'), list=element('div');
+        root.dataset.jqolActiveShares='';controls.className='jqn-actions';state.className='jqn-status';state.setAttribute('role','status');
+        const refresh=element('button',polish()?'Odśwież':'Refresh');refresh.type='button';refresh.className='jqn-button';controls.append(refresh);root.append(controls,state,list);container.append(root);
+        const current=()=>key===identity()&&root.isConnected&&isCurrent();
+        function urlRow(label,path,parent){
+            const field=element('label',label),line=element('div'),input=element('input'),copy=element('button',text.copy);
+            field.className='jqn-field';line.style.cssText='display:flex;gap:8px';input.readOnly=true;input.style.minWidth='0';input.value=api().serverAddress().replace(/\/$/,'')+path;
+            copy.type='button';copy.className='jqn-button';copy.style.flexShrink='0';
+            copy.onclick=async()=>{try{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(input.value);else{input.select();document.execCommand('copy');}if(current())state.textContent=text.copied;}catch(_){input.select();}};
+            line.append(input,copy);field.append(line);parent.append(field);
+        }
+        async function reload(){
+            refresh.disabled=true;state.textContent='';
+            try{const links=await request('GET','/Active');if(!current())return;list.replaceChildren();
+                const active=(Array.isArray(links)?links:[]).filter(link=>link.Active&&new Date(link.Expires).getTime()>Date.now());
+                if(!active.length)list.append(element('p',polish()?'Brak aktywnych linków.':'No active links.'));
+                for(const link of active){const row=element('article'),body=element('div'),date=element('time');row.className='jqn-card';body.className='jqn-card-body';date.dateTime=link.Expires;date.textContent=text.expires+': '+new Date(link.Expires).toLocaleString();body.append(element('h3',link.Name),date);
+                    urlRow(text.normal,link.Path,body);urlRow(text.short,link.ShortPath,body);
+                    const revoke=element('button',text.revoke);revoke.type='button';revoke.className='jqn-button';
+                    revoke.onclick=async()=>{revoke.disabled=true;try{await request('POST','/'+encodeURIComponent(link.Id)+'/Revoke');if(current())await reload();}catch(_){if(current()){state.textContent=text.error;revoke.disabled=false;}}};
+                    body.append(revoke);row.append(body);list.append(row);
+                }
+            }catch(_){if(current())state.textContent=text.error;}finally{refresh.disabled=false;}
+        }
+        refresh.onclick=reload;await reload();
+    }
+    function clearGuest(){guest=null;document.documentElement.classList.remove('jqol-share-guest');}
     function updateGuest(){
-        if(!guest)return;const text=words();document.documentElement.classList.add('jqol-share-guest');
-        if(!guestBar){guestBar=element('div');guestBar.id='jqol-share-guest-bar';guestBar.style.cssText='position:fixed;left:1rem;right:1rem;bottom:1rem;z-index:10000;display:flex;gap:.7em;flex-wrap:wrap;align-items:center;padding:.7em 1em;border-radius:12px;background:#172333ee;color:white;font:14px system-ui';document.body.append(guestBar);}
-        const expired=new Date(guest.Expires).getTime()<=Date.now();const signature=JSON.stringify([guest.Expires,expired,polish(),location.hash]);if(guestBar.dataset.signature===signature)return;guestBar.dataset.signature=signature;guestBar.replaceChildren();
-        const back=element('button',text.back);back.onclick=()=>{location.hash='/details?id='+encodeURIComponent(guest.ItemId);};const leave=element('button',text.leave);leave.onclick=()=>{try{const old=JSON.parse(sessionStorage.getItem('jqol-share-backup')||'null');if(old?.credentials)localStorage.setItem('jellyfin_credentials',old.credentials);else localStorage.removeItem('jellyfin_credentials');if(old?.device)localStorage.setItem('_deviceId2',old.device);else localStorage.removeItem('_deviceId2');sessionStorage.removeItem('jqol-share-origin');sessionStorage.removeItem('jqol-share-backup');}finally{location.href=api().serverAddress()+'/web/index.html';}};
-        guestBar.append(element('span',expired?text.expired:text.expires+': '+new Date(guest.Expires).toLocaleString()),back,leave);
+        if(!guest)return;document.documentElement.classList.add('jqol-share-guest');
+        const expired=new Date(guest.Expires).getTime()<=Date.now();
         if(expired){document.querySelectorAll('video,audio').forEach(player=>player.pause());return;}
         const route=location.hash.replace(/^#!?\/?/,'').split('?')[0];if(!['details','video','audio','videoplayer','nowplaying'].includes(route))location.hash='/details?id='+encodeURIComponent(guest.ItemId);
     }
@@ -60,5 +86,5 @@
     window.addEventListener('hashchange',()=>{close();updateGuest();check();});window.addEventListener('pageshow',check);
     setInterval(()=>{if(popup&&popup.key!==identity())close();if(checkedIdentity!==identity())check();updateGuest();},1000);
     setInterval(()=>{if(guest&&!document.hidden)check();},15000);
-    window.JellyQoLShares={open};check();
+    window.JellyQoLShares={open,renderActive};check();
 })();

@@ -18,6 +18,9 @@ public sealed class SharesController(ShareService shares, ILibraryManager librar
     [HttpGet]
     [Authorize(Policy = "RequiresElevation")]
     public ActionResult<ShareView[]> List([FromQuery] Guid itemId) => Ok(shares.List(AccountId, itemId));
+    [HttpGet("Active")]
+    [Authorize(Policy = "RequiresElevation")]
+    public ActionResult<ShareView[]> Active() => Ok(shares.ListActive(AccountId));
     [HttpPost]
     [Authorize(Policy = "RequiresElevation")]
     public async Task<ActionResult<ShareView>> Create([FromBody] ShareCreate request, CancellationToken ct)

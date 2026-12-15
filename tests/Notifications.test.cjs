@@ -45,6 +45,15 @@ test('profile category order is Appearance, Notifications, Notification history 
 const f=fixture(t);await pause();f.d.querySelector('[data-jqn-user-menu]').click();await pause();assert.deepEqual(Array.from(f.d.querySelectorAll('#jqn-settings nav button')).map(x=>x.lastElementChild.textContent),['Appearance','Notifications','Notification history']);assert.ok(f.d.querySelector('input[name=MediaBarTrailers]'));assert.equal(f.d.querySelector('input[name=MediaBarEnabled]'),null);const trailers=f.d.querySelector('input[name=MediaBarTrailers]');trailers.checked=true;f.d.querySelector('#jqn-settings form').dispatchEvent(new f.w.Event('submit',{bubbles:true,cancelable:true}));await pause();assert.equal(f.prefs.MediaBarTrailers,true);assert.equal(f.calls.some(x=>x.type==='POST'&&x.url.endsWith('/QoL')),false);
 });
 
+test('administrator gets a separate Active links category and ordinary accounts do not',async t=>{
+    const f=fixture(t);f.w.ApiClient.getCurrentUser=async()=>({Policy:{IsAdministrator:true}});
+    let rendered=0;f.w.JellyQoLShares={renderActive:async(main,current)=>{assert.equal(current(),true);rendered++;main.append(f.d.createElement('article'));}};
+    await pause();await f.w.JellyQoLNotifications.open();await pause();
+    assert.deepEqual(Array.from(f.d.querySelectorAll('#jqn-settings nav button')).map(n=>n.dataset.section),['appearance','notifications','history','activeLinks']);
+    f.d.querySelector('[data-section=activeLinks]').click();await pause();assert.equal(rendered,1);assert.equal(f.d.querySelector('#jqn-settings h3').textContent,'Active links');
+    const viewer=fixture(t);await pause();await viewer.w.JellyQoLNotifications.open();await pause();assert.equal(viewer.d.querySelector('[data-section=activeLinks]'),null);
+});
+
 
 test('Appearance exposes trailer enable and default-sound switches without old visual controls or help',async t=>{
 const f=fixture(t);await pause();await f.w.JellyQoLNotifications.open('appearance');await pause();const form=f.d.querySelector('#jqn-settings form');

@@ -109,6 +109,10 @@ public sealed class ShareService : BackgroundService
     {
         RequireAdmin(owner); lock (_sync) return _links.Where(s => s.ItemId == itemId).OrderByDescending(s => s.Expires).Select(View).ToArray();
     }
+    public ShareView[] ListActive(Guid owner)
+    {
+        RequireAdmin(owner); lock (_sync) return _links.Where(Live).OrderBy(s => s.Expires).Select(View).ToArray();
+    }
     public async Task<ShareView> Create(Guid owner, ShareCreate request, CancellationToken ct)
     {
         RequireAdmin(owner);

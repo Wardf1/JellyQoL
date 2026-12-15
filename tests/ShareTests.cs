@@ -108,6 +108,16 @@ public sealed class ShareTests
         http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("Jellyfin-UserId", guest.ToString())], "test"));
         return new ActionContext(http, new RouteData(), new ControllerActionDescriptor { ControllerName = controller, ControllerTypeInfo = typeof(SharesController).GetTypeInfo(), MethodInfo = typeof(SharesController).GetMethod(nameof(SharesController.Guest))! });
     }
+    [Fact] public async Task ActiveListIncludesEveryTitleButNeverEndedLinksAndRequiresAnAdministrator()
+    {
+        using var f = new Fixture(); var first = await f.Create(f.Item<Movie>()); var second = await f.Create(f.Item<Series>());
+        Assert.Equal(2, f.Service.ListActive(f.Admin.Id).Length);
+        Assert.Throws<UnauthorizedAccessException>(() => f.Service.ListActive(f.AddUser("viewer").Id));
+        await f.Service.Revoke(f.Admin.Id, first.Id, default);
+        Assert.Equal(second.Id, Assert.Single(f.Service.ListActive(f.Admin.Id)).Id);
+        f.Service.Lookup(Fixture.Token(second))!.Expires = DateTime.UtcNow.AddSeconds(-1);
+        Assert.Empty(f.Service.ListActive(f.Admin.Id));
+    }
     [Theory]
     [InlineData("itemId")] [InlineData("parentId")] [InlineData("mediaSourceId")] [InlineData("userId")]
     public async Task FilterRejectsOtherItemsSourcesParentsAndUsers(string field)
